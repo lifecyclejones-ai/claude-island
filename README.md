@@ -40,7 +40,7 @@ Only Python is needed. If the game moves to another Godot version, replace `runt
   launcher) is for the download only, so this file
   does not update itself, `play.py` does that.
 - No Easy Anti-Cheat; it does not exist for browsers. The game tells the server so, and the server decides who may play.
-- `guard.txt` (anti-cheat client secret), `guard.dll` and the native WebRTC add-on are left out. Browsers have WebRTC.
+- The files of the anti-cheat and the native WebRTC add-on are left out. Browsers have WebRTC.
 - The project name is "Skeletrix Island" and not "Battle Royale V3", because browsers show it on the tab.
 
 All changes to the game's own files are in the list `PATCHES` in `build.py`. The new files are in `game/`.

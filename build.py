@@ -18,7 +18,7 @@ PAGE = "Skeletrix Island.html"
 BASE = "base.pck"  # the game as it was downloaded, for play.py to lay updates over
 PIECE = 6 * 1024 * 1024  # bytes per <script>, a multiple of 3 so every piece is whole base64
 
-# Windows-only parts. guard.txt holds the anti-cheat client secret: it must never be in a web page.
+# Parts that only the Windows download uses. None of them belongs in a web page.
 LEAVE_OUT = ("guard.txt", "addons/", ".godot/extension_list.cfg")
 
 WRAPPER = 'const Wrapper := preload("res://classic/online/wrapper.gd")\n'
