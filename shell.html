@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Skeletrix Island</title>
+<link rel="icon" href="data:image/png;base64,@ICON@">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; touch-action: none; }
+canvas { display: block; }
+canvas:focus { outline: none; }
+#status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fff; font: 14px/1.5 system-ui, sans-serif; color: #333; }
+#bar { width: min(480px, 60vw); height: 10px; background: #dadada; }
+#fill { width: 0; height: 100%; background: #969696; }
+#notice { display: none; max-width: 32rem; padding: 1rem; white-space: pre-wrap; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="status"><div id="bar"><div id="fill"></div></div><div id="notice" role="alert"></div></div>
+<script>
+const show = part => { const fill = document.getElementById('fill'); if (fill) fill.style.width = (part * 100).toFixed(1) + '%'; };
+const fail = why => {
+	console.error(why);
+	document.getElementById('bar')?.remove();
+	const notice = document.getElementById('notice');
+	if (notice) { notice.style.display = 'block'; notice.textContent = 'The game could not start.\n' + (why?.message ?? why); }
+};
+</script>
+<script>@ENGINE@</script>
+@DATA@
+<script>
+(async () => {
+	const SIZES = @SIZES@; // unpacked bytes of each embedded file
+	const missing = Engine.getMissingFeatures({ threads: false });
+	if (typeof DecompressionStream === 'undefined') missing.push('DecompressionStream (please update your browser)');
+	if (missing.length) throw new Error('This browser is missing:\n' + missing.join('\n'));
+
+	const decode = Uint8Array.fromBase64 ? text => Uint8Array.fromBase64(text) : text => {
+		const raw = atob(text), out = new Uint8Array(raw.length);
+		for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+		return out;
+	};
+	// Each file is gzip, cut into base64 pieces. A piece is dropped from the page as soon as it is read, to keep memory low.
+	const unpack = name => {
+		const pieces = [...document.querySelectorAll(`script[data-file="${name}"]`)];
+		return new ReadableStream({
+			async pull(out) {
+				const piece = pieces.shift();
+				if (!piece) return out.close();
+				out.enqueue(decode(piece.textContent));
+				piece.remove();
+				await new Promise(done => setTimeout(done)); // lets the bar move
+			},
+		}, { highWaterMark: 1 }).pipeThrough(new DecompressionStream('gzip'));
+	};
+
+	// Godot asks for its files by name. They are all in this page, so nothing is fetched, and it also works from file://.
+	const realFetch = window.fetch;
+	window.fetch = (what, options) => {
+		const name = String(what?.url ?? what).split('/').pop();
+		if (!(name in SIZES)) return realFetch.call(window, what, options);
+		return Promise.resolve(new Response(unpack(name), { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }));
+	};
+	const WORKLETS = @WORKLETS@;
+	// data: and not blob:, which Chrome refuses here when the page is opened from file://
+	const realAdd = AudioWorklet.prototype.addModule;
+	AudioWorklet.prototype.addModule = function (path, options) {
+		const code = WORKLETS[String(path).split('/').pop()];
+		return realAdd.call(this, code ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code) : path, options);
+	};
+
+	const engine = new Engine({
+		args: [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'game', mainPack: 'game.pck',
+		fileSizes: SIZES, focusCanvas: true, gdextensionLibs: [], experimentalVK: false,
+	});
+	await engine.startGame({ onProgress: (now, all) => { if (all > 0) show(now / all); } });
+	document.getElementById('status').remove();
+})().catch(fail);
+</script>
+</body>
+</html>
